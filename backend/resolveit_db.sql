@@ -159,3 +159,36 @@ MODIFY status ENUM(
 )
 COLLATE utf8mb4_unicode_ci
 NOT NULL DEFAULT 'AVAILABLE';
+
+GRANT ALL PRIVILEGES ON *.* TO 'resolveit_user'@'localhost';
+FLUSH PRIVILEGES;
+
+SELECT
+    id,
+    assetId,
+    action,
+    employeeId,
+    performedById,
+    createdAt
+FROM resolveit_db.assethistory
+ORDER BY id DESC;
+
+DESCRIBE ticket;
+
+SHOW CREATE TABLE ticket;
+
+SELECT
+    id,
+    title,
+    assetId
+FROM Ticket
+ORDER BY id DESC;
+
+SELECT id, title, assetId
+FROM Ticket
+ORDER BY id DESC
+LIMIT 3;
+
+SELECT *
+FROM MaintenanceHistory
+ORDER BY createdAt DESC;
