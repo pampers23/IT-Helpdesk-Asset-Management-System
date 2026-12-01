@@ -37,9 +37,10 @@ export class MaintenanceController {
   @Roles(UserRole.ADMIN)
   assign(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: AssignMaintenanceDto
+    @Body() dto: AssignMaintenanceDto,
+    @CurrentUser() user: { id: number }
   ) {
-    return this.maintenanceService.assign(id, dto)
+    return this.maintenanceService.assign(id, dto, user.id)
   }
 
   @Patch(':id/status')
@@ -52,4 +53,15 @@ export class MaintenanceController {
   ) {
     return this.maintenanceService.updateStatus(id, dto, user);
   }
+
+  @Get(':id/history')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.EMPLOYEE, UserRole.IT_TECHNICIAN)
+  findHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number, role: UserRole }
+  ) {
+    return this.maintenanceService.findHistory(id, user);
+  }
+
 }

@@ -1,7 +1,7 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto';
-import { AssetStatus, MaintenanceStatus, UserRole } from 'generated/prisma/enums';
+import { AssetStatus, MaintenanceStatus, UserRole, MaintenanceHistoryAction, } from '../../generated/prisma/enums';
 import { Prisma } from 'generated/prisma/browser';
 import { AssignMaintenanceDto } from './dto/assign-maintenance.dto';
 import { UpdateMaintenanceStatusDto } from './dto/update-maintenance.dto';
@@ -29,8 +29,9 @@ export class MaintenanceService {
       throw new BadRequestException('Cannot create maintenance record for a retired asset')
     }
 
-    return this.prisma.maintenanceRecord.create({
-      data: {
+    return this.prisma.$transaction(async (tx) => {
+      const record = await tx.maintenanceRecord.create({
+        data: {
         assetId: dto.assetId,
         reportedById: userId,
         type: dto.type,
@@ -62,6 +63,18 @@ export class MaintenanceService {
           }
         }
       }
+      })
+
+      await tx.maintenanceHistory.create({
+       data: {
+          action: MaintenanceHistoryAction.CREATED,
+          maintenanceId: record.id,
+          performedById: userId,
+          newStatus: MaintenanceStatus.OPEN,
+        },
+      });
+
+      return record;
     });
   }
 
@@ -104,7 +117,7 @@ export class MaintenanceService {
     });
   }
 
-  async assign(id: number, dto: AssignMaintenanceDto) {
+  async assign(id: number, dto: AssignMaintenanceDto, userId: number) {
     const maintenance = await this.prisma.maintenanceRecord.findUnique({
       where: { id },
       select: {
@@ -138,25 +151,43 @@ export class MaintenanceService {
       throw new BadRequestException('Only IT technicians can be assigned to maintenance records.')
     }
 
-    return this.prisma.maintenanceRecord.update({
-      where: { id },
-      data: { 
-        assignedToId: technician.id,
-       },
-      select: {
-        id: true,
-        status: true,
-        assignedToId: true,
-        assignedTo: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
+    if (maintenance.assignedToId === technician.id) {
+      throw new BadRequestException('Maintenance record is already assigned to this technician')
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.maintenanceRecord.update({
+        where: { id },
+        data: {
+          assignedToId: technician.id,
+        },
+        select: {
+          id: true,
+          status: true,
+          assignedToId: true,
+          assignedTo: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            }
           }
+        },
+      })
+
+      await tx.maintenanceHistory.create({
+        data: {
+          action: MaintenanceHistoryAction.ASSIGNED,
+          maintenanceId: maintenance.id,
+          performedById: userId,
+          previousAssignedToId: maintenance.assignedToId,
+          newAssignedToId: technician.id
         }
-      },
-    })
+      })
+
+      return updated;
+    });
   }
 
   async updateStatus(id: number, dto: UpdateMaintenanceStatusDto, user: { id: number, role: UserRole }) {
@@ -189,17 +220,65 @@ export class MaintenanceService {
       throw new BadRequestException('Cannot move an in-progress record back to open')
     }
 
-    return this.prisma.maintenanceRecord.update({
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.maintenanceRecord.update({
+        where: { id },
+        data: {
+          status: dto.status,
+          completedAt: dto.status === MaintenanceStatus.COMPLETED ? new Date() : null
+        },
+        select: {
+          id: true,
+          status: true,
+          completedAt: true,
+          updatedAt: true,
+        }
+      });
+
+      await tx.maintenanceHistory.create({
+        data: {
+          action: MaintenanceHistoryAction.STATUS_CHANGED,
+          maintenanceId: id,
+          performedById: user.id,
+          previousStatus: maintenance.status,
+          newStatus: dto.status,
+        },
+      });
+
+      return updated;
+    });
+  }
+
+  async findHistory(id: number, user: { id: number, role: UserRole }) {
+    const maintenance = await this.prisma.maintenanceRecord.findUnique({
       where: { id },
-      data: {
-        status: dto.status,
-        completedAt: dto.status === MaintenanceStatus.COMPLETED ? new Date() : null
-      },
       select: {
         id: true,
-        status: true,
-        completedAt: true,
-        updatedAt: true,
+        reportedById: true,
+        assignedToId: true,
+      },
+    });
+
+    if (!maintenance) throw new NotFoundException('Maintenance record not found')
+
+    const isAllowed = user.role === UserRole.ADMIN ||
+    (user.role === UserRole.IT_TECHNICIAN && maintenance.assignedToId === user.id) ||
+    (user.role === UserRole.EMPLOYEE && maintenance.reportedById === user.id)
+
+    if (!isAllowed) throw new ForbiddenException('You are not allowed to view this maintenance history')
+
+    return this.prisma.maintenanceHistory.findMany({
+      where: { maintenanceId: id },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        performedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        },
       }
     });
   }
