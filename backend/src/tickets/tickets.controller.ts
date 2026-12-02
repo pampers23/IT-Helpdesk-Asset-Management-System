@@ -40,9 +40,10 @@ export class TicketsController {
   @Roles(UserRole.ADMIN)
   assignTicket(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: AssignTicketDto
+    @Body() dto: AssignTicketDto,
+    @CurrentUser() user: { id: number }
   ) {
-    return this.ticketsService.assignTicket(id, dto)
+    return this.ticketsService.assignTicket(id, dto, user.id);
   }
 
   @Patch(':id/status')
@@ -66,5 +67,16 @@ export class TicketsController {
     @CurrentUser('role') role: UserRole
   ) {
     return this.ticketsService.findOne(id, userId, role)
+  }
+
+  @Get(':id/history')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.EMPLOYEE, UserRole.IT_TECHNICIAN)
+  findHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('id') userId: number,
+    @CurrentUser('role') role: UserRole
+  ) {
+    return this.ticketsService.findHistory(id, userId, role)
   }
 }

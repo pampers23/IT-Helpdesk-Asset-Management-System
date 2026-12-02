@@ -1,7 +1,7 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTicketDto } from './dto/create-ticket.dto';
-import { UserRole } from '../../generated/prisma/enums';
+import { TicketHistoryAction, UserRole } from '../../generated/prisma/enums';
 import { Prisma } from 'generated/prisma/client';
 import { AssignTicketDto } from './dto/assign-ticket.dto';
 import { UpdateTicketStatusDto } from './dto/update-ticket-status.dto';
@@ -22,17 +22,29 @@ export class TicketsService {
       }
     }
 
-    const ticket = await this.prisma.ticket.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        category: dto.category,
-        priority: dto.priority,
-        createdById,
-        assetId: dto.assetId,
-      }
-    })
-    return ticket;
+    return this.prisma.$transaction(async (tx) => {
+      const ticket = await tx.ticket.create({
+        data: {
+          title: dto.title,
+          description: dto.description,
+          category: dto.category,
+          priority: dto.priority,
+          createdById,
+          assetId: dto.assetId,
+        }
+      })
+
+      await tx.ticketHistory.create({
+        data: {
+          action: TicketHistoryAction.CREATED,
+          ticketId: ticket.id,
+          performedById: createdById,
+          newStatus: ticket.status,
+        }
+      })
+
+      return ticket;
+    });
   }
 
   async findAll(createdById: number, role: UserRole, filters: FilterTicketDto) {
@@ -148,7 +160,7 @@ export class TicketsService {
       };
   }
 
-   async assignTicket (ticketId: number, dto: AssignTicketDto) {
+   async assignTicket (ticketId: number, dto: AssignTicketDto, userId: number) {
      const ticket = await this.prisma.ticket.findUnique({
         where: {
           id: ticketId,
@@ -177,13 +189,96 @@ export class TicketsService {
         throw new BadRequestException('Technician account is inactive')
      }
 
-     return this.prisma.ticket.update({
-        where: {
-          id: ticketId,
-        },
-        data: {
-          assignedToId: dto.assignedToId
-        },
+     if (ticket.assignedToId === dto.assignedToId) throw new BadRequestException('Ticket is already assigned to this technician')
+
+      return this.prisma.$transaction(async (tx) => {
+        const updated = await tx.ticket.update({
+          where: { id: ticketId },
+          data: { assignedToId: dto.assignedToId },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            status: true,
+            priority: true,
+            category: true,
+            createdAt: true,
+            updatedAt: true,
+            assignedTo: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                role: true,
+              },
+            },
+            createdBy: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                role: true,
+              }
+            },
+          }
+        })
+
+        await tx.ticketHistory.create({
+          data: {
+            action: TicketHistoryAction.ASSIGNED,
+            ticketId,
+            performedById: userId,
+            previousAssignedToId: ticket.assignedToId,
+            newAssignedToId: dto.assignedToId,
+          }
+        })
+
+        return updated;
+      })
+   }
+
+   async updateStatus(
+    ticketId: number,
+    userId: number,
+    role: UserRole,
+    dto: UpdateTicketStatusDto,
+  ) {
+    const ticket = await this.prisma.ticket.findUnique({
+      where: {
+        id: ticketId,
+      },
+      select: {
+        id: true,
+        assignedToId: true,
+        status: true,
+      },
+    });
+
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    if (role !== UserRole.ADMIN && role !== UserRole.IT_TECHNICIAN) {
+      throw new ForbiddenException('You cannot update ticket status');
+    }
+
+    if (
+      role === UserRole.IT_TECHNICIAN &&
+      ticket.assignedToId !== userId
+    ) {
+      throw new ForbiddenException('You can only update tickets assigned to you');
+    }
+
+    if (ticket.status === dto.status) {
+      throw new BadRequestException('Ticket already has this status');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.ticket.update({
+        where: { id: ticketId },
+        data: { status: dto.status },
         select: {
           id: true,
           title: true,
@@ -210,78 +305,22 @@ export class TicketsService {
               email: true,
               role: true,
             }
-          }
+          },
         }
-     });
-   }
+      })
 
-   async updateStatus(
-    ticketId: number,
-    userId: number,
-    role: UserRole,
-    dto: UpdateTicketStatusDto,
-  ) {
-    const ticket = await this.prisma.ticket.findUnique({
-      where: {
-        id: ticketId,
-      },
-      select: {
-        id: true,
-        assignedToId: true,
-      },
-    });
+      await tx.ticketHistory.create({
+        data: {
+          action: TicketHistoryAction.STATUS_CHANGED,
+          ticketId,
+          performedById: userId,
+          previousStatus: ticket.status,
+          newStatus: dto.status,
+        }
+      })
 
-    if (!ticket) {
-      throw new NotFoundException('Ticket not found');
-    }
-
-    if (role !== UserRole.ADMIN && role !== UserRole.IT_TECHNICIAN) {
-      throw new ForbiddenException('You cannot update ticket status');
-    }
-
-    if (
-      role === UserRole.IT_TECHNICIAN &&
-      ticket.assignedToId !== userId
-    ) {
-      throw new ForbiddenException('You can only update tickets assigned to you');
-    }
-
-    return this.prisma.ticket.update({
-      where: {
-        id: ticketId,
-      },
-      data: {
-        status: dto.status,
-      },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        status: true,
-        priority: true,
-        category: true,
-        createdAt: true,
-        updatedAt: true,
-        createdBy: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            role: true,
-          },
-        },
-        assignedTo: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            role: true,
-          },
-        },
-      },
-    });
+      return updated;
+    })
   }
 
   async findOne(ticketId: number, userId: number, role: UserRole) {
@@ -351,6 +390,52 @@ export class TicketsService {
             },
           },
       },
+    });
+  }
+
+  async findHistory(ticketId: number, userId: number, role: UserRole) {
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      select: {
+        id: true,
+        createdById: true,
+        assignedToId: true,
+      }
+    })
+
+    if (!ticket) {
+      throw new NotFoundException('Ticket does not exist')
+    }
+
+    if (role === UserRole.EMPLOYEE && ticket.createdById !== userId) {
+      throw new ForbiddenException('You can only view tickets you created');
+    }
+
+    if (role === UserRole.IT_TECHNICIAN && ticket.assignedToId !== userId) {
+      throw new ForbiddenException('You can only view tickets assigned to you');
+    }
+
+    return this.prisma.ticketHistory.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        action: true,
+        previousStatus: true,
+        newStatus: true,
+        previousAssignedToId: true,
+        newAssignedToId: true,
+        performedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          }
+        },
+        createdAt: true,
+      }
     });
   }
 }

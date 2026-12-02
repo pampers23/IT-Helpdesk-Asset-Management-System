@@ -90,6 +90,12 @@ enum MaintenanceHistoryAction {
   STATUS_CHANGED
 }
 
+enum TicketHistoryAction {
+  CREATED
+  ASSIGNED
+  STATUS_CHANGED
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   firstName String
@@ -111,6 +117,8 @@ model User {
   maintenanceAssigned MaintenanceRecord[] @relation("MaintenanceAssignee")
 
   maintenanceHistories MaintenanceHistory[] @relation("MaintenanceHistoryPerformedBy")
+
+  ticketHistories TicketHistory[] @relation("TicketHistoryPerformedBy")
 }
 
 model Ticket {
@@ -132,6 +140,8 @@ model Ticket {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  ticketHistories TicketHistory[]
 }
 
 model Asset {
@@ -209,4 +219,18 @@ model MaintenanceHistory {
   previousAssignedToId Int?
   newAssignedToId      Int?
   createdAt            DateTime                 @default(now())
+}
+
+model TicketHistory {
+  id                   Int                 @id @default(autoincrement())
+  action               TicketHistoryAction
+  ticketId             Int
+  ticket               Ticket              @relation(fields: [ticketId], references: [id])
+  performedById        Int
+  performedBy          User                @relation("TicketHistoryPerformedBy", fields: [performedById], references: [id])
+  previousStatus       TicketStatus?
+  newStatus            TicketStatus?
+  previousAssignedToId Int?
+  newAssignedToId      Int?
+  createdAt            DateTime            @default(now())
 }
