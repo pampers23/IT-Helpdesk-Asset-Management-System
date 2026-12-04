@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { AssetsModule } from './assets/assets.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
     TicketsModule,
     AssetsModule,
     MaintenanceModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
