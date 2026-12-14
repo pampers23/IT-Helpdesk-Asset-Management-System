@@ -1,7 +1,7 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTicketDto } from './dto/create-ticket.dto';
-import { TicketHistoryAction, UserRole } from '../../generated/prisma/enums';
+import { NotificationType, TicketHistoryAction, UserRole } from '../../generated/prisma/enums';
 import { Prisma } from 'generated/prisma/client';
 import { AssignTicketDto } from './dto/assign-ticket.dto';
 import { UpdateTicketStatusDto } from './dto/update-ticket-status.dto';
@@ -235,6 +235,19 @@ export class TicketsService {
           }
         })
 
+        if (dto.assignedToId !== userId) {
+          await tx.notification.create({
+            data: {
+              type: NotificationType.TICKET_ASSIGNED,
+              title: 'Ticket Assigned',
+              message: `You have been assigned to ticket #${ticket.id}: ${ticket.title}`,
+              recipientId: dto.assignedToId,
+              senderId: userId,
+              ticketId,
+            }
+          })
+        }
+
         return updated;
       })
    }
@@ -253,6 +266,7 @@ export class TicketsService {
         id: true,
         assignedToId: true,
         status: true,
+        createdById: true,
       },
     });
 
@@ -318,6 +332,19 @@ export class TicketsService {
           newStatus: dto.status,
         }
       })
+
+      if (ticket.createdById !== userId) {
+        await tx.notification.create({
+          data: {
+            type: NotificationType.TICKET_STATUS_CHANGED,
+            title: 'Ticket Status Updated',
+            message: `Ticket #${ticket.id} status changed from ${ticket.status} to ${dto.status}.`,
+            recipientId: ticket.createdById,
+            actorId: userId,
+            ticketId,
+          }
+        });
+      }
 
       return updated;
     })
