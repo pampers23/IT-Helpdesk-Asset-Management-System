@@ -1,7 +1,7 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto';
-import { AssetStatus, MaintenanceStatus, UserRole, MaintenanceHistoryAction, } from '../../generated/prisma/enums';
+import { AssetStatus, MaintenanceStatus, UserRole, MaintenanceHistoryAction, NotificationType } from '../../generated/prisma/enums';
 import { Prisma } from 'generated/prisma/browser';
 import { AssignMaintenanceDto } from './dto/assign-maintenance.dto';
 import { UpdateMaintenanceStatusDto } from './dto/update-maintenance.dto';
@@ -186,6 +186,19 @@ export class MaintenanceService {
         }
       })
 
+      if (technician.id !== userId) {
+        await tx.notification.create({
+          data: {
+            type: NotificationType.MAINTENANCE_ASSIGNED,
+            title: 'Maintenance Assigned',
+            message: `You have been assigned to maintenance record #${maintenance.id}.`,
+            recipientId: technician.id,
+            actorId: userId,
+            maintenanceId: maintenance.id,
+          }
+        });
+      }
+
       return updated;
     });
   }
@@ -194,9 +207,11 @@ export class MaintenanceService {
     const maintenance = await this.prisma.maintenanceRecord.findUnique({
       where: { id },
       select: {
+        id: true,
         status: true,
         completedAt: true,
         assignedToId: true,
+        reportedById: true,
       }
     });
 
@@ -244,6 +259,19 @@ export class MaintenanceService {
           newStatus: dto.status,
         },
       });
+
+      if (maintenance.reportedById !== user.id) {
+        await tx.notification.create({
+          data: {
+            type: NotificationType.MAINTENANCE_STATUS_CHANGED,
+            title: 'Maintenance Status Updated',
+            message: `Maintenance record #${id} status changed from ${maintenance.status} to ${dto.status}.`,
+            recipientId: maintenance.reportedById,
+            actorId: user.id,
+            maintenanceId: id,
+          }
+        });
+      }
 
       return updated;
     });
