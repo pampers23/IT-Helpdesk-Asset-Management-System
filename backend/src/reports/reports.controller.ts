@@ -19,4 +19,11 @@ export class ReportsController {
   ) {
     return this.reportsService.getTicketStatistics(userId, userRole)
   }
+
+  @Get('assets')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN)
+  async getAssetStatistics() {
+    return this.reportsService.getAssetStatistics()
+  }
 }
