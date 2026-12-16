@@ -26,4 +26,14 @@ export class ReportsController {
   async getAssetStatistics() {
     return this.reportsService.getAssetStatistics()
   }
+
+  @Get('maintenance')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN)
+  async getMaintenanceStatistics(
+    @CurrentUser('id') userId: number,
+    @CurrentUser('role') userRole: UserRole
+  ) {
+    return this.reportsService.getMaintenanceStatistics(userId, userRole)
+  }
 }

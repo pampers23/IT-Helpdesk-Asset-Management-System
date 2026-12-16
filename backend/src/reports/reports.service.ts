@@ -1,6 +1,6 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
-import { Prisma, TicketCategory, TicketPriority, TicketStatus, UserRole, AssetCategory, AssetCondition, AssetStatus } from 'generated/prisma/client';
+import { Prisma, TicketCategory, TicketPriority, TicketStatus, UserRole, AssetCategory, AssetCondition, AssetStatus, MaintenanceStatus, MaintenanceType } from 'generated/prisma/client';
 
 @Injectable()
 export class ReportsService {
@@ -116,5 +116,80 @@ export class ReportsService {
       byStatus,
       byCondition,
     }
+  }
+
+  async getMaintenanceStatistics(userId: number, userRole: UserRole) {
+    const where: Prisma.MaintenanceRecordWhereInput = userRole === UserRole.IT_TECHNICIAN
+     ? { assignedToId: userId } : {}
+
+    const [totalMaintenance, maintenanceByStatus, maintenanceByType, maintenanceByTechnician] =
+      await Promise.all([
+        this.prisma.maintenanceRecord.count({ where }),
+        this.prisma.maintenanceRecord.groupBy({
+          by: ['status'],
+          where,
+          _count: { _all: true },
+        }),
+        this.prisma.maintenanceRecord.groupBy({
+          by: ['type'],
+          where,
+          _count: { _all: true },
+        }),
+        this.prisma.maintenanceRecord.groupBy({
+          by: ['assignedToId'],
+          where,
+          _count: { _all: true }
+        }),
+      ])
+
+    const technicianIds = maintenanceByTechnician
+      .map((item) => item.assignedToId)
+      .filter((id): id is number => id !== null)
+
+    const technicians = await this.prisma.user.findMany({
+      where: {
+        id: { in: technicianIds },
+        role: UserRole.IT_TECHNICIAN,
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+      }
+    });
+
+    const byStatus = Object.values(MaintenanceStatus).reduce(
+      (acc, status) => {
+        const group = maintenanceByStatus.find((item) => item.status === status)
+        acc[status] = group?._count._all ?? 0
+        return acc
+      },
+      {} as Record<MaintenanceStatus, number>
+    )
+
+    const byType = Object.values(MaintenanceType).reduce(
+      (acc, type) => {
+        const group = maintenanceByType.find((item) => item.type === type)
+        acc[type] = group?._count._all ?? 0
+        return acc
+      },
+      {} as Record<MaintenanceType, number>
+    )
+
+    const byTechnician = maintenanceByTechnician.map((item) => {
+      const technician = technicians.find(
+        (user) => user.id === item.assignedToId
+      )
+
+      return {
+        technicianId: item.assignedToId,
+        technicianName: technician
+          ? `${technician.firstName} ${technician?.lastName}`
+          : 'Unassigned',
+        totalMaintenance: item._count._all
+      }
+    })
+
+    return { totalMaintenance, byStatus, byType, byTechnician };
   }
 }
