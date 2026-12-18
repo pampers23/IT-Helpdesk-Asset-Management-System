@@ -1,7 +1,34 @@
-import { IsEnum } from "class-validator";
-import { AssetStatus } from "../../../generated/prisma/enums";
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator'
+import { AssetCategory, AssetCondition } from '../../../generated/prisma/enums'
 
-export class UpdateAssetStatusDto {
-  @IsEnum(AssetStatus)
-  status!: AssetStatus;
+export class UpdateAssetDto {
+  @IsString()
+  @IsNotEmpty()
+  assetTag!: string
+
+  @IsString()
+  @IsNotEmpty()
+  name!: string
+
+  @IsEnum(AssetCategory)
+  category!: AssetCategory
+
+  @IsEnum(AssetCondition)
+  condition!: AssetCondition
+
+  @IsOptional()
+  @IsString()
+  description?: string
+
+  @IsOptional()
+  @IsString()
+  serialNumber?: string
+
+  @IsOptional()
+  @IsString()
+  brand?: string
+
+  @IsOptional()
+  @IsString()
+  model?: string
 }

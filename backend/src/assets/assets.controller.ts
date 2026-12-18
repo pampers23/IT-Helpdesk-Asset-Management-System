@@ -2,12 +2,13 @@ import { Body, Controller, Post, UseGuards, Get, Param, ParseIntPipe, Patch } fr
 import { AssetsService } from './assets.service';
 import { JwtAuthGuard } from '@/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '@/auth/guards/roles.guard';
-import { UserRole } from '../../generated/prisma/enums';
+import { AssetStatus, UserRole } from '../../generated/prisma/enums';
 import { CreateAssetDto } from './dto/create-asset.dto';
 import { Roles } from '@/auth/decorators/roles.decorator';
 import { AssignedAssetDto } from './dto/assign.asset.dto';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
-import { UpdateAssetStatusDto } from './dto/update-asset.dto';
+import { UpdateAssetDto } from './dto/update-asset.dto';
+import { UpdateAssetStatusDto } from './dto/update-asset-status.dto';
 
 @Controller('assets')
 export class AssetsController {
@@ -20,6 +21,16 @@ export class AssetsController {
     @Body() dto: CreateAssetDto
   ) {
     return this.assetsService.create(dto);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN)
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAssetDto,
+  ) {
+    return this.assetsService.update(id, dto);
   }
 
   @Get()
@@ -84,5 +95,19 @@ export class AssetsController {
     @CurrentUser() user: { id: number }
   ) {
     return this.assetsService.updateStatus(id, dto, user.id);
+  }
+
+  @Patch(':id/retire')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN)
+  retire(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    return this.assetsService.updateStatus(
+      id,
+      { status: AssetStatus.RETIRED },
+      user.id,
+    )
   }
 }

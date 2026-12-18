@@ -5,7 +5,8 @@ import { CreateAssetDto } from './dto/create-asset.dto';
 import { AssetStatus, Prisma, UserRole } from '../../generated/prisma/client';
 import { AssignedAssetDto } from './dto/assign.asset.dto';
 import { AssetHistoryAction } from '../../generated/prisma/enums';
-import { UpdateAssetStatusDto } from './dto/update-asset.dto';
+import { UpdateAssetStatusDto } from './dto/update-asset-status.dto';
+import { UpdateAssetDto } from './dto/update-asset.dto';
 
 @Injectable()
 export class AssetsService {
@@ -67,6 +68,43 @@ export class AssetsService {
       }
     })
     return assets;
+  }
+
+  async update(id: number, dto: UpdateAssetDto) {
+    const asset = await this.prisma.asset.findUnique({
+      where: { id },
+    });
+
+    if (!asset) {
+      throw new NotFoundException('Asset not found');
+    }
+
+    try {
+      return await this.prisma.asset.update({
+        where: { id },
+        data: {
+          assetTag: dto.assetTag,
+          name: dto.name,
+          description: dto.description,
+          category: dto.category,
+          serialNumber: dto.serialNumber,
+          brand: dto.brand,
+          model: dto.model,
+          condition: dto.condition,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Asset tag or serial number already exists',
+        );
+      }
+
+      throw error;
+    }
   }
 
   async findOne(id: number) {
