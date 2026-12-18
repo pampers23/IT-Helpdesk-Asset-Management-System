@@ -1,0 +1,174 @@
+export type AuthUser = {
+  id: number,
+  email: string,
+  firstName: string,
+  lastName: string,
+  role: 'ADMIN' | 'IT_TECHNICIAN' | 'EMPLOYEE',
+  isActive: boolean,
+}
+
+export type LoginResponse = {
+  access_token: string,
+  user: AuthUser,
+}
+
+
+export interface DashboardSummary {
+  tickets: {
+    total: number
+    byStatus: Record<string, number>
+    byPriority: Record<string, number>
+  }
+
+  assets: {
+    total: number
+    byStatus: Record<string, number>
+  }
+
+  maintenance: {
+    total: number
+    byStatus: Record<string, number>
+  }
+
+  recentTicketActivity: {
+    id: number
+    action: string
+    previousStatus: string | null
+    newStatus: string | null
+    previousAssignedToId: number | null
+    newAssignedToId: number | null
+    createdAt: string
+    performedBy: {
+      id: number
+      firstName: string
+      lastName: string
+      email: string
+    }
+    ticket: {
+      id: number
+      title: string
+    }
+  }[]
+}
+
+
+export interface TicketUser {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+  role: string
+}
+
+export interface TicketAsset {
+  id: number
+  assetTag: string
+  name: string
+  category: string
+  status: string
+  condition: string
+  brand: string | null
+  model: string | null
+  serialNumber: string | null
+}
+
+export interface Ticket {
+  id: number
+  title: string
+  description: string
+  category: string
+  priority: string
+  status: string
+  createdBy: TicketUser
+  assignedTo: TicketUser | null
+  asset: TicketAsset | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TicketListResponse {
+  data: Ticket[]
+  meta: {
+    total: number
+    currentPage: number
+    limit: number
+    totalPages: number
+  }
+}
+
+export interface TicketFilters {
+  status?: string
+  priority?: string
+  category?: string
+  search?: string
+  page?: number
+  limit?: number
+  sortBy?: 'createdAt' | 'priority' | 'status'
+  sortOrder?: 'asc' | 'desc'
+}
+
+export interface TicketHistoryUser {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+  role: string
+}
+
+export interface TicketHistory {
+  id: number
+  action: 'CREATED' | 'ASSIGNED' | 'STATUS_CHANGED'
+  previousStatus: string | null
+  newStatus: string | null
+  previousAssignedToId: number | null
+  newAssignedToId: number | null
+  performedBy: TicketHistoryUser
+  createdAt: string
+}
+
+export interface AssetUser {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+}
+
+export interface Asset {
+  id: number
+  assetTag: string
+  name: string
+  description: string | null
+  category: string
+  serialNumber: string | null
+  brand: string | null
+  model: string | null
+  status: string
+  condition: string
+  createdAt: string
+  updatedAt: string
+  assignedTo: AssetUser | null
+}
+
+export interface AssetDetails extends Asset {
+  assignedToId: number | null
+}
+
+export interface AssetHistoryUser {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+}
+
+export interface AssetHistory {
+  id: number
+  action: string
+  assetId: number
+  employeeId: number | null
+  performedById: number
+  previousStatus: string | null
+  newStatus: string | null
+  createdAt: string
+  employee: AssetHistoryUser | null
+  performedBy: AssetHistoryUser
+}

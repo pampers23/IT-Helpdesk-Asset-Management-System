@@ -48,9 +48,32 @@ export class AuthService {
       access_token,
       user: {
         id: user.id,
+        email: true,
+        firstName: true,
+        lastName: true,
         role: user.role,
         isActive: user.isActive,
       },
     };
+  }
+
+  async getProfile(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        isActive: true,
+      },
+    })
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException()
+    }
+
+    return user
   }
 }

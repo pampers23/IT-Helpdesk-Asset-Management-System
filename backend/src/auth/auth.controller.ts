@@ -15,6 +15,6 @@ export class AuthController {
   @Get('profile')
   @UseGuards(JwtAuthGuard)
   getProfile(@Req() req: any) {
-    return req.user;
+    return req.user
   }
 }

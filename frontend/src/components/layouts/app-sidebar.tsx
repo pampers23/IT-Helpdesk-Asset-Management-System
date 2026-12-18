@@ -18,17 +18,67 @@ import {
   Ticket,
   Wrench,
 } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '@/features/auth/use-auth'
+import type { AuthUser } from '@/lib/types/type'
+import type { LucideIcon } from 'lucide-react'
 
-const navItems = [
-  { title: 'Dashboard', url: '#', icon: LayoutDashboard },
-  { title: 'Tickets', url: '#', icon: Ticket },
-  { title: 'Assets', url: '#', icon: Package },
-  { title: 'Maintenance', url: '#', icon: Wrench },
-  { title: 'Notifications', url: '#', icon: Bell },
-  { title: 'Reports', url: '#', icon: BarChart3 },
+type NavItem = {
+  title: string
+  url: string
+  icon: LucideIcon
+  roles: AuthUser['role'][]
+}
+
+const navItems: NavItem[] = [
+  {
+    title: 'Dashboard',
+    url: '/',
+    icon: LayoutDashboard,
+    roles: ['ADMIN', 'IT_TECHNICIAN'],
+  },
+  {
+    title: 'Tickets',
+    url: '/tickets',
+    icon: Ticket,
+    roles: ['ADMIN', 'IT_TECHNICIAN', 'EMPLOYEE'],
+  },
+  {
+    title: 'Assets',
+    url: '/assets',
+    icon: Package,
+    roles: ['ADMIN', 'IT_TECHNICIAN', 'EMPLOYEE'],
+  },
+  {
+    title: 'Maintenance',
+    url: '/maintenance',
+    icon: Wrench,
+    roles: ['ADMIN', 'IT_TECHNICIAN'],
+  },
+  {
+    title: 'Notifications',
+    url: '/notifications',
+    icon: Bell,
+    roles: ['ADMIN', 'IT_TECHNICIAN', 'EMPLOYEE'],
+  },
+  {
+    title: 'Reports',
+    url: '/reports',
+    icon: BarChart3,
+    roles: ['ADMIN', 'IT_TECHNICIAN'],
+  },
 ]
 
 export function AppSidebar() {
+
+  const location = useLocation()
+
+  const { user } = useAuth()
+
+  const visibleNavItems = navItems.filter((item) =>
+    user ? item.roles.includes(user.role) : false,
+  )
+
   return (
     <Sidebar>
       <SidebarHeader>
@@ -42,9 +92,16 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarMenu>
-            {navItems.map((item) => (
+           {visibleNavItems.map((item) => (
               <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton render={<a href={item.url} />}>
+                <SidebarMenuButton
+                  isActive={
+                    item.url === '/'
+                      ? location.pathname === '/'
+                      : location.pathname.startsWith(item.url)
+                  }
+                  render={<NavLink to={item.url} end={item.url === '/'} />}
+                >
                   <item.icon />
                   <span>{item.title}</span>
                 </SidebarMenuButton>
@@ -55,9 +112,18 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="px-2 py-1.5 text-sm">
-          <p className="font-medium">User Name</p>
-          <p className="text-muted-foreground text-xs">user@example.com</p>
+        <div className="px-2 py-2 text-sm">
+          <p className="font-medium">
+            {user ? `${user.firstName} ${user.lastName}` : 'Loading user...'}
+          </p>
+
+          <p className="text-muted-foreground text-xs">
+            {user?.email}
+          </p>
+
+          <p className="text-muted-foreground text-xs">
+            {user?.role?.replace('_', ' ')}
+          </p>
         </div>
       </SidebarFooter>
     </Sidebar>

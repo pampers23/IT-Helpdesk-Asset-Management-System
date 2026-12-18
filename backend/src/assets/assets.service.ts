@@ -72,13 +72,23 @@ export class AssetsService {
   async findOne(id: number) {
     const asset = await this.prisma.asset.findUnique({
       where: { id },
+      include: {
+        assignedTo: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
     })
 
     if (!asset) {
-      throw new NotFoundException('Asset not found');
+      throw new NotFoundException('Asset not found')
     }
 
-    return asset;
+    return asset
   }
 
   
@@ -174,26 +184,39 @@ export class AssetsService {
   }
 
   async getHistory(id: number) {
-    const asset = await this.prisma.asset.findMany({
+    const asset = await this.prisma.asset.findUnique({
       where: { id },
-    });
+    })
 
     if (!asset) {
-      throw new NotFoundException('Not found');
+      throw new NotFoundException('Asset not found')
     }
 
     const history = await this.prisma.assetHistory.findMany({
       where: { assetId: id },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        performedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
       orderBy: {
-        createdAt: 'desc'
-      }
+        createdAt: 'desc',
+      },
     })
-
-    if (history.length === 0) {
-      throw new NotFoundException('History not found');
-    }
-
-    return history;
+    return history
   }
 
   async updateStatus(id: number, dto: UpdateAssetStatusDto, userId: number) {
@@ -243,4 +266,21 @@ export class AssetsService {
       return updatedAsset
     })
   }
+
+  async findAvailable() {
+  return this.prisma.asset.findMany({
+    where: {
+      status: AssetStatus.AVAILABLE,
+    },
+    select: {
+      id: true,
+      assetTag: true,
+      name: true,
+      category: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  });
+}
 }

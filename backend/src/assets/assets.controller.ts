@@ -29,6 +29,13 @@ export class AssetsController {
     return this.assetsService.findAll();
   }
 
+  @Get('available')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN, UserRole.EMPLOYEE)
+  findAvailable() {
+    return this.assetsService.findAvailable();
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN)
