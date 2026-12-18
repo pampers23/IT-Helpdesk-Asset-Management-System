@@ -1,7 +1,7 @@
 import { PrismaService } from '@/prisma/prisma.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto';
-import { AssetStatus, MaintenanceStatus, UserRole, MaintenanceHistoryAction, NotificationType } from '../../generated/prisma/enums';
+import { AssetStatus, MaintenanceStatus, UserRole, MaintenanceHistoryAction, NotificationType, AssetHistoryAction } from '../../generated/prisma/enums';
 import { Prisma } from 'generated/prisma/browser';
 import { AssignMaintenanceDto } from './dto/assign-maintenance.dto';
 import { UpdateMaintenanceStatusDto } from './dto/update-maintenance.dto';
@@ -208,11 +208,17 @@ export class MaintenanceService {
       where: { id },
       select: {
         id: true,
+        assetId: true,
         status: true,
         completedAt: true,
         assignedToId: true,
         reportedById: true,
-      }
+        asset: {
+          select: {
+            status: true,
+          },
+        },
+      },
     });
 
     if (!maintenance) {
@@ -231,6 +237,20 @@ export class MaintenanceService {
       throw new BadRequestException('Maintenance record already has this status')
     }
 
+    if (dto.status === MaintenanceStatus.IN_PROGRESS) {
+      if (maintenance.asset.status === AssetStatus.ASSIGNED) {
+        throw new BadRequestException('Unassign the asset before starting maintenance')
+      }
+
+      if (maintenance.asset.status === AssetStatus.RETIRED) {
+        throw new BadRequestException('Cannot start maintenance for a retired asset')
+      }
+
+      if (maintenance.asset.status === AssetStatus.MAINTENANCE) {
+        throw new BadRequestException('Asset is already under maintenance')
+      }
+    }
+
     if (maintenance.status === MaintenanceStatus.IN_PROGRESS && dto.status === MaintenanceStatus.OPEN) {
       throw new BadRequestException('Cannot move an in-progress record back to open')
     }
@@ -240,7 +260,11 @@ export class MaintenanceService {
         where: { id },
         data: {
           status: dto.status,
-          completedAt: dto.status === MaintenanceStatus.COMPLETED ? new Date() : null
+          completedAt: dto.status === MaintenanceStatus.COMPLETED ? new Date() : null,
+          resolutionNotes:
+          dto.status === MaintenanceStatus.COMPLETED
+            ? dto.resolutionNotes
+            : undefined,
         },
         select: {
           id: true,
@@ -260,18 +284,64 @@ export class MaintenanceService {
         },
       });
 
-      if (maintenance.reportedById !== user.id) {
-        await tx.notification.create({
+      if (dto.status === MaintenanceStatus.IN_PROGRESS) {
+        await tx.asset.update({
+          where: { id: maintenance.assetId },
           data: {
-            type: NotificationType.MAINTENANCE_STATUS_CHANGED,
-            title: 'Maintenance Status Updated',
-            message: `Maintenance record #${id} status changed from ${maintenance.status} to ${dto.status}.`,
-            recipientId: maintenance.reportedById,
-            actorId: user.id,
-            maintenanceId: id,
-          }
+            status: AssetStatus.MAINTENANCE,
+          },
+        });
+
+        await tx.assetHistory.create({
+          data: {
+            action: AssetHistoryAction.STATUS_CHANGED,
+            assetId: maintenance.assetId,
+            employeeId: null,
+            performedById: user.id,
+            previousStatus: AssetStatus.AVAILABLE,
+            newStatus: AssetStatus.MAINTENANCE,
+          },
         });
       }
+
+      if (
+      dto.status === MaintenanceStatus.COMPLETED ||
+      dto.status === MaintenanceStatus.CANCELLED
+    ) {
+      const otherActiveMaintenance = await tx.maintenanceRecord.findFirst({
+        where: {
+          assetId: maintenance.assetId,
+          status: MaintenanceStatus.IN_PROGRESS,
+          id: { not: id },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+     if (
+        maintenance.asset.status === AssetStatus.MAINTENANCE &&
+        !otherActiveMaintenance
+      ) {
+        await tx.asset.update({
+          where: { id: maintenance.assetId },
+          data: {
+            status: AssetStatus.AVAILABLE,
+          },
+        });
+
+        await tx.assetHistory.create({
+          data: {
+            action: AssetHistoryAction.STATUS_CHANGED,
+            assetId: maintenance.assetId,
+            employeeId: null,
+            performedById: user.id,
+            previousStatus: AssetStatus.MAINTENANCE,
+            newStatus: AssetStatus.AVAILABLE,
+          },
+        });
+      }
+    }
 
       return updated;
     });
