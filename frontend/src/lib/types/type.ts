@@ -172,3 +172,25 @@ export interface AssetHistory {
   employee: AssetHistoryUser | null
   performedBy: AssetHistoryUser
 }
+
+export interface CreateAssetPayload {
+  assetTag: string
+  name: string
+  description?: string
+  category: string
+  serialNumber?: string
+  brand?: string
+  model?: string
+  condition: string
+}
+
+export interface UpdateAssetPayload {
+  assetTag: string
+  name: string
+  description?: string
+  category: string
+  serialNumber?: string
+  brand?: string
+  model?: string
+  condition: string
+}

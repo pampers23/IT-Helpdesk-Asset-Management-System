@@ -6,6 +6,7 @@ import {
   Package,
   Search,
   ShieldAlert,
+  Plus
 } from 'lucide-react'
 import { useAssets } from './use-assets'
 import { useAuth } from '@/features/auth/use-auth'
@@ -108,11 +109,18 @@ export const Assets = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Assets</h1>
-        <p className="text-muted-foreground text-sm">
-          Manage and monitor your organization's assets.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Assets</h1>
+          <p className="text-muted-foreground text-sm">
+            Manage and monitor your organization's assets.
+          </p>
+        </div>
+
+        <Button onClick={() => navigate('/assets/create')}>
+          <Plus className="size-4" />
+          Add Asset
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
