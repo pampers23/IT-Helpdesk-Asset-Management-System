@@ -306,19 +306,19 @@ export class AssetsService {
   }
 
   async findAvailable() {
-  return this.prisma.asset.findMany({
-    where: {
-      status: AssetStatus.AVAILABLE,
-    },
-    select: {
-      id: true,
-      assetTag: true,
-      name: true,
-      category: true,
-    },
-    orderBy: {
-      name: 'asc',
-    },
-  });
-}
+    return this.prisma.asset.findMany({
+      where: {
+        status: AssetStatus.AVAILABLE,
+      },
+      select: {
+        id: true,
+        assetTag: true,
+        name: true,
+        category: true,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+  }
 }
