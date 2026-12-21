@@ -14,6 +14,8 @@ import { CreateTicketForm } from '@/features/tickets/create-ticket-form'
 import { AssetDetails } from '@/features/assets/asset-details'
 import { CreateAssetForm } from '@/features/assets/create-asset-form'
 import { EditAssetForm } from '@/features/assets/edit-asset-form'
+import { Toaster } from '@/components/ui/sonner'
+import { MaintenanceDetails } from '@/features/maintenance/maintenance-details'
 
 const router = createBrowserRouter([
   {
@@ -42,6 +44,7 @@ const router = createBrowserRouter([
             path: 'assets/:id/edit',
             element: <EditAssetForm />,
           },
+          { path: 'maintenance/:id', element: <MaintenanceDetails /> },
         ],
       },
     ],
@@ -51,6 +54,7 @@ const router = createBrowserRouter([
 export default function App() {
   return (
     <AuthProvider>
+      <Toaster />
       <RouterProvider router={router} />
     </AuthProvider>
   )

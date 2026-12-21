@@ -194,3 +194,84 @@ export interface UpdateAssetPayload {
   model?: string
   condition: string
 }
+
+export interface MaintenanceUser {
+  id: number
+  firstName: string
+  lastName: string
+}
+
+export interface MaintenanceAsset {
+  id: number
+  assetTag: string
+  name: string
+  category: string
+}
+
+export interface MaintenanceRecord {
+  id: number
+  assetId: number
+  reportedById: number
+  assignedToId: number | null
+  type: string
+  status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+  description: string
+  resolutionNotes: string | null
+  scheduledAt: string | null
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+  asset: MaintenanceAsset
+  reportedBy: MaintenanceUser
+  assignedTo: MaintenanceUser | null
+}
+
+
+export interface MaintenanceHistory {
+  id: number
+  maintenanceId: number
+  action: 'CREATED' | 'ASSIGNED' | 'STATUS_CHANGED'
+  previousStatus: string | null
+  newStatus: string | null
+  previousAssignedToId: number | null
+  newAssignedToId: number | null
+  performedById: number
+  createdAt: string
+  performedBy: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+}
+
+export interface MaintenanceHistory {
+  id: number
+  maintenanceId: number
+  action: 'CREATED' | 'ASSIGNED' | 'STATUS_CHANGED'
+  previousStatus: string | null
+  newStatus: string | null
+  previousAssignedToId: number | null
+  newAssignedToId: number | null
+  performedById: number
+  createdAt: string
+
+  performedBy: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+
+  previousAssignedTo: {
+    id: number
+    firstName: string
+    lastName: string
+  } | null
+
+  newAssignedTo: {
+    id: number
+    firstName: string
+    lastName: string
+  } | null
+}

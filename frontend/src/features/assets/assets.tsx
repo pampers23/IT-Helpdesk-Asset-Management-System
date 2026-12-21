@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { TablePagination } from '@/components/table-pagination'
 
 const statusStyles: Record<string, { badge: string; dot: string }> = {
   AVAILABLE: {
@@ -71,6 +72,20 @@ export const Assets = () => {
   const { data: assets, isLoading, isError } = useAssets()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('ALL')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+
+  const handleStatusChange = (value: string) => {
+    setStatus(value)
+    setPage(1)
+  }
+
+
 
   if (user?.role !== 'ADMIN' && user?.role !== 'IT_TECHNICIAN') {
     return (
@@ -107,6 +122,13 @@ export const Assets = () => {
 
   const hasFilters = search !== '' || status !== 'ALL'
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const paginated = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -138,7 +160,7 @@ export const Assets = () => {
           <button
             key={s}
             type="button"
-            onClick={() => setStatus(status === s ? 'ALL' : s)}
+            onClick={() => handleStatusChange(status === s ? 'ALL' : s)}
             className={cn(
               'bg-card hover:bg-muted/40 flex items-center gap-3 rounded-xl border p-4 text-left transition-colors',
               status === s && 'ring-ring/50 border-ring ring-[3px]',
@@ -166,7 +188,7 @@ export const Assets = () => {
           <Input
             placeholder="Search by name or asset tag..."
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => handleSearchChange(event.target.value)}
             className="pl-9"
           />
         </div>
@@ -175,7 +197,7 @@ export const Assets = () => {
           <Select
             value={status}
             onValueChange={(value) => {
-              if (value !== null) setStatus(value)
+              if (value !== null) handleStatusChange(value)
             }}
           >
             <SelectTrigger className="w-44">
@@ -196,9 +218,10 @@ export const Assets = () => {
               variant="ghost"
               size="sm"
               onClick={() => {
-                setSearch('')
-                setStatus('ALL')
-              }}
+              setSearch('')
+              setStatus('ALL')
+              setPage(1)
+}}
             >
               Clear filters
             </Button>
@@ -255,7 +278,7 @@ export const Assets = () => {
                 </tr>
               )}
 
-              {filtered.map((asset) => (
+              {paginated.map((asset) => (
                 <tr
                   key={asset.id}
                   onClick={() => navigate(`/assets/${asset.id}`)}
@@ -299,9 +322,17 @@ export const Assets = () => {
       </div>
 
       {!isLoading && !isError && (
-        <p className="text-muted-foreground text-sm">
-          Showing {filtered.length} of {list.length} assets
-        </p>
+        <TablePagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={filtered.length}
+          itemLabel="assets"
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
       )}
     </div>
   )
