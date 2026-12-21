@@ -275,3 +275,83 @@ export interface MaintenanceHistory {
     lastName: string
   } | null
 }
+
+
+export type TicketReportStatus =
+  | 'OPEN'
+  | 'IN_PROGRESS'
+  | 'RESOLVED'
+  | 'CLOSED'
+
+export type TicketReportPriority =
+  | 'LOW'
+  | 'MEDIUM'
+  | 'HIGH'
+  | 'CRITICAL'
+
+export type TicketReportCategory =
+  | 'HARDWARE'
+  | 'SOFTWARE'
+  | 'NETWORK'
+  | 'SECURITY'
+  | 'OTHER'
+
+export interface TicketStatistics {
+  totalTickets: number
+  byStatus: Record<TicketReportStatus, number>
+  byPriority: Record<TicketReportPriority, number>
+  byCategory: Record<TicketReportCategory, number>
+}
+
+export type AssetReportCategory =
+  | 'LAPTOP'
+  | 'DESKTOP'
+  | 'MONITOR'
+  | 'PRINTER'
+  | 'NETWORK_DEVICE'
+  | 'PERIPHERAL'
+  | 'OTHER'
+
+export type AssetReportStatus =
+  | 'AVAILABLE'
+  | 'ASSIGNED'
+  | 'MAINTENANCE'
+  | 'RETIRED'
+
+export type AssetReportCondition =
+  | 'NEW'
+  | 'GOOD'
+  | 'FAIR'
+  | 'POOR'
+  | 'DAMAGED'
+
+export interface AssetStatistics {
+  totalAssets: number
+  byCategory: Record<AssetReportCategory, number>
+  byStatus: Record<AssetReportStatus, number>
+  byCondition: Record<AssetReportCondition, number>
+}
+
+export type MaintenanceReportStatus =
+  | 'OPEN'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
+
+export type MaintenanceReportType =
+  | 'REPAIR'
+  | 'INSPECTION'
+  | 'PREVENTIVE'
+
+export interface MaintenanceTechnicianStatistics {
+  technicianId: number | null
+  technicianName: string
+  totalMaintenance: number
+}
+
+export interface MaintenanceStatistics {
+  totalMaintenance: number
+  byStatus: Record<MaintenanceReportStatus, number>
+  byType: Record<MaintenanceReportType, number>
+  byTechnician: MaintenanceTechnicianStatistics[]
+}
