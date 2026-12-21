@@ -284,6 +284,8 @@ export class MaintenanceService {
         },
       });
 
+      
+
       if (dto.status === MaintenanceStatus.IN_PROGRESS) {
         await tx.asset.update({
           where: { id: maintenance.assetId },
@@ -302,6 +304,8 @@ export class MaintenanceService {
             newStatus: AssetStatus.MAINTENANCE,
           },
         });
+
+        
       }
 
       if (
@@ -338,6 +342,19 @@ export class MaintenanceService {
             performedById: user.id,
             previousStatus: AssetStatus.MAINTENANCE,
             newStatus: AssetStatus.AVAILABLE,
+          },
+        });
+      }
+
+      if (maintenance.reportedById !== user.id) {
+        await tx.notification.create({
+          data: {
+            type: NotificationType.MAINTENANCE_STATUS_CHANGED,
+            title: 'Maintenance Status Updated',
+            message: `Maintenance record #${maintenance.id} status changed from ${maintenance.status} to ${dto.status}.`,
+            recipientId: maintenance.reportedById,
+            senderId: user.id,
+            maintenanceId: maintenance.id,
           },
         });
       }

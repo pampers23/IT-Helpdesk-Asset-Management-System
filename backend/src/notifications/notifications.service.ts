@@ -13,6 +13,7 @@ export class NotificationsService {
       select: {
         id: true,
         type: true,
+        title: true,
         message: true,
         isRead: true,
         createdAt: true,
@@ -66,6 +67,7 @@ export class NotificationsService {
       select: {
         id: true,
         type: true,
+        title: true,
         message: true,
         isRead: true,
         createdAt: true,

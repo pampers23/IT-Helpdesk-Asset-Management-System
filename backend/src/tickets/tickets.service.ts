@@ -340,7 +340,7 @@ export class TicketsService {
             title: 'Ticket Status Updated',
             message: `Ticket #${ticket.id} status changed from ${ticket.status} to ${dto.status}.`,
             recipientId: ticket.createdById,
-            actorId: userId,
+            senderId: userId,
             ticketId,
           }
         });
