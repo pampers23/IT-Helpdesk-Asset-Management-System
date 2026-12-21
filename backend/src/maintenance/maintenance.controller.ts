@@ -64,4 +64,14 @@ export class MaintenanceController {
     return this.maintenanceService.findHistory(id, user);
   }
 
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.IT_TECHNICIAN, UserRole.EMPLOYEE)
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number; role: UserRole },
+  ) {
+    return this.maintenanceService.findOne(id, user);
+  }
+
 }
