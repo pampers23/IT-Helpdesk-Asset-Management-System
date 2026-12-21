@@ -193,7 +193,7 @@ export class MaintenanceService {
             title: 'Maintenance Assigned',
             message: `You have been assigned to maintenance record #${maintenance.id}.`,
             recipientId: technician.id,
-            actorId: userId,
+            senderId: userId,
             maintenanceId: maintenance.id,
           }
         });
@@ -375,9 +375,73 @@ export class MaintenanceService {
             firstName: true,
             lastName: true,
             email: true,
-          }
+          },
         },
-      }
+        previousAssignedTo: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        newAssignedTo: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
     });
   }
+
+  async findOne(id: number, user: { id: number; role: UserRole }) {
+  const maintenance = await this.prisma.maintenanceRecord.findUnique({
+    where: { id },
+    include: {
+      asset: {
+        select: {
+          id: true,
+          assetTag: true,
+          name: true,
+          category: true,
+          status: true,
+        },
+      },
+      reportedBy: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+        },
+      },
+      assignedTo: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+        },
+      },
+    },
+  });
+
+  if (!maintenance) {
+    throw new NotFoundException('Maintenance record not found');
+  }
+
+  const isAllowed =
+    user.role === UserRole.ADMIN ||
+    (user.role === UserRole.IT_TECHNICIAN &&
+      maintenance.assignedToId === user.id) ||
+    (user.role === UserRole.EMPLOYEE &&
+      maintenance.reportedById === user.id);
+
+  if (!isAllowed) {
+    throw new ForbiddenException(
+      'You are not allowed to view this maintenance record',
+    );
+  }
+
+  return maintenance;
+}
 }

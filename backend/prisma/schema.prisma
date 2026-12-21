@@ -124,6 +124,8 @@ model User {
   maintenanceAssigned MaintenanceRecord[] @relation("MaintenanceAssignee")
 
   maintenanceHistories MaintenanceHistory[] @relation("MaintenanceHistoryPerformedBy")
+  maintenanceHistoryPreviousAssignees MaintenanceHistory[] @relation("MaintenanceHistoryPreviousAssignee")
+  maintenanceHistoryNewAssignees      MaintenanceHistory[] @relation("MaintenanceHistoryNewAssignee")
 
   ticketHistories TicketHistory[] @relation("TicketHistoryPerformedBy")
 
@@ -231,7 +233,9 @@ model MaintenanceHistory {
   previousStatus       MaintenanceStatus?
   newStatus            MaintenanceStatus?
   previousAssignedToId Int?
+  previousAssignedTo   User?                    @relation("MaintenanceHistoryPreviousAssignee", fields: [previousAssignedToId], references: [id])
   newAssignedToId      Int?
+  newAssignedTo        User?                    @relation("MaintenanceHistoryNewAssignee", fields: [newAssignedToId], references: [id])
   createdAt            DateTime                 @default(now())
 }
 
