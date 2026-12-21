@@ -355,3 +355,34 @@ export interface MaintenanceStatistics {
   byType: Record<MaintenanceReportType, number>
   byTechnician: MaintenanceTechnicianStatistics[]
 }
+
+export type NotificationType =
+  | 'TICKET_ASSIGNED'
+  | 'TICKET_STATUS_CHANGED'
+  | 'MAINTENANCE_ASSIGNED'
+  | 'MAINTENANCE_STATUS_CHANGED'
+
+export interface NotificationData {
+  id: number
+  type: NotificationType
+  title: string
+  message: string
+  isRead: boolean
+  createdAt: string
+  sender: {
+    firstName: string
+    lastName: string
+  } | null
+  ticket: {
+    id: number
+    title: string
+  } | null
+  maintenance: {
+    id: number
+    type: string
+  } | null
+}
+
+export interface UnreadNotificationCount {
+  count: number
+}
