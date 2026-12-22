@@ -386,3 +386,41 @@ export interface NotificationData {
 export interface UnreadNotificationCount {
   count: number
 }
+
+export interface ManagedUser extends AuthUser {
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserFilters {
+  search?: string
+  role?: 'ADMIN' | 'IT_TECHNICIAN' | 'EMPLOYEE'
+  isActive?: boolean
+  page?: number
+  limit?: number
+}
+
+export interface UserListResponse {
+  data: ManagedUser[]
+  meta: {
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+  }
+}
+
+export interface CreateUserPayload {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+  role: ManagedUser['role']
+}
+
+export interface UpdateUserPayload {
+  firstName?: string
+  lastName?: string
+  email?: string
+  role?: ManagedUser['role']
+}

@@ -16,6 +16,8 @@ import { CreateAssetForm } from '@/features/assets/create-asset-form'
 import { EditAssetForm } from '@/features/assets/edit-asset-form'
 import { Toaster } from '@/components/ui/sonner'
 import { MaintenanceDetails } from '@/features/maintenance/maintenance-details'
+import { AdminRoute } from '@/features/auth/admin-route'
+import { Users } from './features/users/users'
 
 const router = createBrowserRouter([
   {
@@ -45,6 +47,12 @@ const router = createBrowserRouter([
             element: <EditAssetForm />,
           },
           { path: 'maintenance/:id', element: <MaintenanceDetails /> },
+          {
+            element: <AdminRoute />,
+            children: [
+              { path: 'users', element: <Users /> },
+            ],
+          },
         ],
       },
     ],
