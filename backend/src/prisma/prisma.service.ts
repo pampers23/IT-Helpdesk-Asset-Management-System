@@ -21,15 +21,26 @@ export class PrismaService
     //   database: process.env.DB_NAME,
     //   databaseLoaded: Boolean(process.env.DB_NAME),
     // });
+    const useTiDB = process.env.USE_TIDB === 'true';
 
-    const mariaDbConfig = {
-      host: process.env.DB_HOST ?? 'localhost',
-      port: Number(process.env.DB_PORT ?? 3306),
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      allowPublicKeyRetrieval: true,
-    };
+    const mariaDbConfig = useTiDB
+    ? {
+        host: process.env.TIDB_HOST!,
+        port: Number(process.env.TIDB_PORT ?? 4000),
+        user: process.env.TIDB_USER!,
+        password: process.env.TIDB_PASSWORD!,
+        database: process.env.TIDB_DATABASE!,
+        ssl: true,
+      }
+    : {
+        host: process.env.DB_HOST ?? 'localhost',
+        port: Number(process.env.DB_PORT ?? 3306),
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME,
+        allowPublicKeyRetrieval: true,
+      };
+
 
     const adapter = new PrismaMariaDb(mariaDbConfig);
 
