@@ -1,83 +1,57 @@
-
+import { Wrench } from 'lucide-react'
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from 'recharts'
+  ChartPanel,
+  EmptyChart,
+  maintenanceStatusOrder,
+  SegmentedBar,
+  toPercent,
+  toSlices,
+} from './chart-shell'
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '@/components/ui/chart'
-
-const chartConfig = {
-  count: {
-    label: 'Maintenance',
-    color: 'var(--chart-4)',
-  },
-} satisfies ChartConfig
-
-type MaintenanceStatusChartProps = {
-  data: Record<string, number>
-}
-
-export const MaintenanceStatusChart = ({
-  data,
-}: MaintenanceStatusChartProps) => {
-  const chartData = Object.entries(data).map(([status, count]) => ({
-    status: status.replace('_', ' '),
-    count,
-  }))
+export const MaintenanceStatusChart = ({ data }: { data: Record<string, number> }) => {
+  const slices = toSlices(data, maintenanceStatusOrder)
+  const total = slices.reduce((sum, s) => sum + s.value, 0)
+  const completed = data.COMPLETED ?? 0
+  const rate = toPercent(completed, total)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Maintenance Status</CardTitle>
-        <CardDescription>
-          Distribution of maintenance records by status.
-        </CardDescription>
-      </CardHeader>
+    <ChartPanel
+      icon={Wrench}
+      title="Maintenance status"
+      description="Distribution of maintenance records by status."
+      badge={`${total} records`}
+    >
+      {total === 0 ? (
+        <EmptyChart />
+      ) : (
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between">
+              <p className="text-muted-foreground text-xs font-medium">Completion rate</p>
+              <p className="text-2xl font-bold tracking-tight">{rate}%</p>
+            </div>
+            <SegmentedBar slices={slices} />
+          </div>
 
-      <CardContent>
-        <ChartContainer config={chartConfig} className="h-[300px] w-full">
-          <BarChart
-            accessibilityLayer
-            data={chartData}
-            margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
-          >
-            <CartesianGrid vertical={false} />
-
-            <XAxis
-              dataKey="status"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={10}
-            />
-
-            <YAxis allowDecimals={false} width={32} />
-
-            <ChartTooltip content={<ChartTooltipContent />} />
-
-            <Bar
-              dataKey="count"
-              fill="var(--color-count)"
-              radius={4}
-            />
-          </BarChart>
-        </ChartContainer>
-      </CardContent>
-    </Card>
+          <div className="grid grid-cols-2 gap-3">
+            {slices.map((s) => (
+              <div
+                key={s.key}
+                className="bg-muted/30 flex items-center gap-3 rounded-xl border p-3"
+              >
+                <span
+                  className="h-9 w-1 shrink-0 rounded-full"
+                  style={{ backgroundColor: s.color }}
+                />
+                <div>
+                  <p className="text-muted-foreground text-xs">{s.label}</p>
+                  <p className="text-xl font-bold">{s.value}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </ChartPanel>
   )
 }

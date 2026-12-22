@@ -1,83 +1,54 @@
-
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from 'recharts'
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis } from 'recharts'
+import { Flag } from 'lucide-react'
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { ChartPanel, EmptyChart, ticketPriorityOrder, toSlices } from './chart-shell'
 
-const chartConfig = {
-  count: {
-    label: 'Tickets',
-    color: 'var(--chart-2)',
-  },
-} satisfies ChartConfig
+const chartConfig = { value: { label: 'Tickets' } } satisfies ChartConfig
 
-type TicketPriorityChartProps = {
-  data: Record<string, number>
-}
-
-export const TicketPriorityChart = ({
-  data,
-}: TicketPriorityChartProps) => {
-  const chartData = Object.entries(data).map(([priority, count]) => ({
-    priority,
-    count,
-  }))
+export const TicketPriorityChart = ({ data }: { data: Record<string, number> }) => {
+  const slices = toSlices(data, ticketPriorityOrder)
+  const total = slices.reduce((sum, s) => sum + s.value, 0)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Ticket Priority</CardTitle>
-        <CardDescription>
-          Distribution of tickets by priority level.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <ChartContainer config={chartConfig} className="h-[300px] w-full">
+    <ChartPanel
+      icon={Flag}
+      title="Ticket priority"
+      description="Distribution of tickets by priority level."
+      badge={`${total} tickets`}
+    >
+      {total === 0 ? (
+        <EmptyChart />
+      ) : (
+        <ChartContainer config={chartConfig} className="h-60 w-full">
           <BarChart
             accessibilityLayer
-            data={chartData}
-            margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
+            data={slices}
+            margin={{ top: 24, right: 8, bottom: 0, left: 8 }}
           >
-            <CartesianGrid vertical={false} />
-
-            <XAxis
-              dataKey="priority"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={10}
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} />
+            <ChartTooltip
+              cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+              content={<ChartTooltipContent hideLabel />}
             />
-
-            <YAxis allowDecimals={false} width={32} />
-
-            <ChartTooltip content={<ChartTooltipContent />} />
-
-            <Bar
-              dataKey="count"
-              fill="var(--color-count)"
-              radius={4}
-            />
+            <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={64}>
+              {slices.map((s) => (
+                <Cell key={s.key} fill={s.color} />
+              ))}
+              <LabelList
+                dataKey="value"
+                position="top"
+                className="fill-foreground text-xs font-semibold"
+              />
+            </Bar>
           </BarChart>
         </ChartContainer>
-      </CardContent>
-    </Card>
+      )}
+    </ChartPanel>
   )
 }

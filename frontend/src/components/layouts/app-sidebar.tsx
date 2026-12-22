@@ -17,6 +17,7 @@ import {
   Package,
   Ticket,
   Wrench,
+  Users,
 } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '@/features/auth/use-auth'
@@ -66,6 +67,12 @@ const navItems: NavItem[] = [
     url: '/reports',
     icon: BarChart3,
     roles: ['ADMIN', 'IT_TECHNICIAN'],
+  },
+  {
+    title: 'Users',
+    url: '/users',
+    icon: Users,
+    roles: ['ADMIN'],
   },
 ]
 
