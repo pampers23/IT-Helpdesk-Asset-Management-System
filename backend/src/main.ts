@@ -6,13 +6,18 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-      'https://it-helpdesk-asset-management-system-chi.vercel.app',
-      'https://it-helpdesk-asset-management-system-oi18-xfnalwo86.vercel.app',
-    ],
+    origin: (origin: string, callback: (arg0: Error | null, arg1: boolean) => void) => {
+      const allowed =
+        !origin ||
+        origin === 'http://localhost:5173' ||
+        /^https:\/\/it-helpdesk-asset-management-system(-[a-z0-9]+)?\.vercel\.app$/.test(
+          origin,
+        )
+
+      callback(allowed ? null : new Error('Not allowed by CORS'), allowed)
+    },
     credentials: true,
-  });
+  })
 
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
