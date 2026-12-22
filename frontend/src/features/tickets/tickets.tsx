@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, Search, UserRound } from 'lucide-react'
 import { useTickets } from './use-tickets'
+import { formatDate, formatLabel, priorityStyles, statusStyles, StyledBadge } from './ticket-ui'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Pagination,
   PaginationContent,
@@ -17,225 +12,144 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/use-auth'
 
-const statusStyles: Record<string, { badge: string; dot: string }> = {
-  OPEN: {
-    badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-    dot: 'bg-blue-500',
-  },
-  IN_PROGRESS: {
-    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-    dot: 'bg-amber-500',
-  },
-  RESOLVED: {
-    badge: 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300',
-    dot: 'bg-green-500',
-  },
-  CLOSED: {
-    badge: 'bg-muted text-muted-foreground',
-    dot: 'bg-gray-400',
-  },
+function toOptions(allLabel: string, values: string[]) {
+  return [
+    { value: 'ALL', label: allLabel },
+    ...values.map((value) => ({ value, label: formatLabel(value) })),
+  ]
 }
 
-const priorityStyles: Record<string, { badge: string; dot: string }> = {
-  LOW: { badge: 'bg-muted text-muted-foreground', dot: 'bg-gray-400' },
-  MEDIUM: {
-    badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-    dot: 'bg-blue-500',
-  },
-  HIGH: {
-    badge: 'bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300',
-    dot: 'bg-orange-500',
-  },
-  CRITICAL: {
-    badge: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
-    dot: 'bg-red-500',
-  },
-}
+const statusOptions = toOptions('All statuses', Object.keys(statusStyles))
+const priorityOptions = toOptions('All priorities', Object.keys(priorityStyles))
+const categoryOptions = toOptions('All categories', ['HARDWARE', 'SOFTWARE', 'NETWORK', 'SECURITY', 'OTHER'])
 
-function formatLabel(value: string) {
-  return value
-    .replaceAll('_', ' ')
-    .toLowerCase()
-    .replace(/^\w/, (c) => c.toUpperCase())
-}
-
-function StyledBadge({
+function FilterSelect({
+  label,
+  options,
   value,
-  styles,
+  onChange,
 }: {
+  label: string
+  options: { value: string; label: string }[]
   value: string
-  styles: Record<string, { badge: string; dot: string }>
+  onChange: (value: string) => void
 }) {
-  const style = styles[value] ?? styles.LOW ?? { badge: '', dot: 'bg-gray-400' }
   return (
-    <Badge
-      variant="secondary"
-      className={cn('gap-1.5 rounded-full border-0 font-medium', style.badge)}
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next)
+      }}
     >
-      <span className={cn('size-1.5 rounded-full', style.dot)} />
-      {formatLabel(value)}
-    </Badge>
+      <SelectTrigger className="w-40" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
-function Assignee({
-  user,
-}: {
-  user: { firstName: string; lastName: string } | null
-}) {
-  if (!user) {
-    return (
-      <div className="text-muted-foreground flex items-center gap-2">
-        <div className="bg-muted flex size-7 items-center justify-center rounded-full">
-          <UserRound className="size-3.5" />
-        </div>
-        <span className="text-sm">Unassigned</span>
-      </div>
-    )
-  }
-
-  const initials = `${user.firstName[0] ?? ''}${user.lastName[0] ?? ''}`.toUpperCase()
-
+function Assignee({ user }: { user: { firstName: string; lastName: string } | null }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="bg-primary/10 text-primary flex size-7 items-center justify-center rounded-full text-xs font-medium">
-        {initials}
+      <div className="bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-full text-xs font-medium">
+        {user ? `${user.firstName[0] ?? ''}${user.lastName[0] ?? ''}`.toUpperCase() : <UserRound className="size-3.5" />}
       </div>
-      <span className="text-sm">
-        {user.firstName} {user.lastName}
+      <span className={user ? 'text-sm' : 'text-muted-foreground text-sm'}>
+        {user ? `${user.firstName} ${user.lastName}` : 'Unassigned'}
       </span>
     </div>
   )
 }
 
-const COLUMN_COUNT = 7
+const COLUMNS = ['Ticket', 'Category', 'Priority', 'Status', 'Assigned to', 'Created']
+const COLUMN_COUNT = COLUMNS.length + 1
+const LIMIT = 10
 
 export const Tickets = () => {
   const { user } = useAuth()
-  const canCreateTicket =
-    user?.role === 'EMPLOYEE' || user?.role === 'IT_TECHNICIAN'
+  const canCreateTicket = user?.role === 'EMPLOYEE' || user?.role === 'IT_TECHNICIAN'
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
-  const limit = 10
   const [status, setStatus] = useState('ALL')
   const [priority, setPriority] = useState('ALL')
   const [category, setCategory] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
   const { data, isLoading, isError, error } = useTickets({
-    search: search || undefined,
+    search: debouncedSearch || undefined,
     status: status === 'ALL' ? undefined : status,
     priority: priority === 'ALL' ? undefined : priority,
     category: category === 'ALL' ? undefined : category,
     page,
-    limit,
+    limit: LIMIT,
   })
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, status, priority, category])
 
   const tickets = data?.data ?? []
   const meta = data?.meta
-  const hasFilters =
-    search !== '' || status !== 'ALL' || priority !== 'ALL' || category !== 'ALL'
+  const hasFilters = search !== '' || status !== 'ALL' || priority !== 'ALL' || category !== 'ALL'
+  const first = meta ? (meta.currentPage - 1) * LIMIT + 1 : 0
+
+  function filterBy(setter: (value: string) => void) {
+    return (value: string) => {
+      setter(value)
+      setPage(1)
+    }
+  }
 
   function resetFilters() {
     setSearch('')
+    setDebouncedSearch('')
     setStatus('ALL')
     setPriority('ALL')
     setCategory('ALL')
+    setPage(1)
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tickets</h1>
-          <p className="text-muted-foreground text-sm">
-            Manage and monitor your support tickets.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Tickets</h1>
+          <p className="text-muted-foreground text-sm">Manage and monitor your support tickets.</p>
         </div>
-
-        {canCreateTicket && (
-          <Button onClick={() => navigate('/tickets/create')}>
-            Create Ticket
-          </Button>
-        )}
+        {canCreateTicket && <Button onClick={() => navigate('/tickets/create')}>Create ticket</Button>}
       </div>
 
-      <div className="bg-card flex flex-col gap-3 rounded-xl border p-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative lg:max-w-sm lg:flex-1">
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
+            aria-label="Search tickets"
             placeholder="Search tickets..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
           />
         </div>
-
         <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              if (value !== null) setStatus(value)
-            }}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="OPEN">Open</SelectItem>
-              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-              <SelectItem value="RESOLVED">Resolved</SelectItem>
-              <SelectItem value="CLOSED">Closed</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={priority}
-            onValueChange={(value) => {
-              if (value !== null) setPriority(value)
-            }}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Priorities</SelectItem>
-              <SelectItem value="LOW">Low</SelectItem>
-              <SelectItem value="MEDIUM">Medium</SelectItem>
-              <SelectItem value="HIGH">High</SelectItem>
-              <SelectItem value="CRITICAL">Critical</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={category}
-            onValueChange={(value) => {
-              if (value !== null) setCategory(value)
-            }}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Category" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Categories</SelectItem>
-              <SelectItem value="HARDWARE">Hardware</SelectItem>
-              <SelectItem value="SOFTWARE">Software</SelectItem>
-              <SelectItem value="NETWORK">Network</SelectItem>
-              <SelectItem value="SECURITY">Security</SelectItem>
-              <SelectItem value="OTHER">Other</SelectItem>
-            </SelectContent>
-          </Select>
-
+          <FilterSelect label="Status" options={statusOptions} value={status} onChange={filterBy(setStatus)} />
+          <FilterSelect label="Priority" options={priorityOptions} value={priority} onChange={filterBy(setPriority)} />
+          <FilterSelect label="Category" options={categoryOptions} value={category} onChange={filterBy(setCategory)} />
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={resetFilters}>
               Clear filters
@@ -247,36 +161,29 @@ export const Tickets = () => {
       <div className="bg-card overflow-hidden rounded-xl border">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-muted-foreground border-b text-xs uppercase tracking-wide">
+            <thead className="bg-muted/50 text-muted-foreground border-b">
               <tr className="text-left">
-                <th className="px-4 py-3 font-medium">Ticket</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Priority</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Assigned to</th>
-                <th className="px-4 py-3 font-medium">Created</th>
+                {COLUMNS.map((column) => (
+                  <th key={column} className="px-4 py-3 font-medium">{column}</th>
+                ))}
                 <th className="px-4 py-3">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-
             <tbody className="divide-y">
               {isLoading &&
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i}>
                     <td colSpan={COLUMN_COUNT} className="px-4 py-4">
-                      <div className="bg-muted h-5 w-full animate-pulse rounded" />
+                      <div className="bg-muted h-5 animate-pulse rounded" />
                     </td>
                   </tr>
                 ))}
 
               {isError && (
                 <tr>
-                  <td
-                    colSpan={COLUMN_COUNT}
-                    className="text-destructive px-4 py-12 text-center"
-                  >
+                  <td colSpan={COLUMN_COUNT} className="text-destructive px-4 py-12 text-center">
                     Failed to load tickets: {error.message}
                   </td>
                 </tr>
@@ -284,13 +191,8 @@ export const Tickets = () => {
 
               {!isLoading && !isError && tickets.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={COLUMN_COUNT}
-                    className="text-muted-foreground px-4 py-12 text-center"
-                  >
-                    {hasFilters
-                      ? 'No tickets match your filters.'
-                      : 'No tickets found.'}
+                  <td colSpan={COLUMN_COUNT} className="text-muted-foreground px-4 py-12 text-center">
+                    {hasFilters ? 'No tickets match your filters.' : 'No tickets found.'}
                   </td>
                 </tr>
               )}
@@ -302,32 +204,28 @@ export const Tickets = () => {
                   className="hover:bg-muted/40 cursor-pointer transition-colors"
                 >
                   <td className="max-w-xs px-4 py-3">
-                    <div className="truncate font-medium">{ticket.title}</div>
-                    <div className="text-muted-foreground text-xs">
-                      #{ticket.id}
-                    </div>
+                    <Link
+                      to={`/tickets/${ticket.id}`}
+                      onClick={(event) => event.stopPropagation()}
+                      className="block truncate font-medium hover:underline"
+                    >
+                      {ticket.title}
+                    </Link>
+                    <div className="text-muted-foreground text-xs">#{ticket.id}</div>
                   </td>
-
-                  <td className="text-muted-foreground px-4 py-3">
-                    {formatLabel(ticket.category)}
-                  </td>
-
+                  <td className="text-muted-foreground px-4 py-3">{formatLabel(ticket.category)}</td>
                   <td className="px-4 py-3">
                     <StyledBadge value={ticket.priority} styles={priorityStyles} />
                   </td>
-
                   <td className="px-4 py-3">
                     <StyledBadge value={ticket.status} styles={statusStyles} />
                   </td>
-
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <Assignee user={ticket.assignedTo} />
                   </td>
-
                   <td className="text-muted-foreground px-4 py-3 whitespace-nowrap">
-                    {new Date(ticket.createdAt).toLocaleDateString()}
+                    {formatDate(ticket.createdAt)}
                   </td>
-
                   <td className="px-4 py-3 text-right">
                     <Button
                       variant="ghost"
@@ -351,42 +249,29 @@ export const Tickets = () => {
       {meta && (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-sm">
-            Showing {tickets.length} of {meta.total} tickets
-            {' · '}
-            Page {meta.currentPage} of {meta.totalPages}
+            {tickets.length > 0
+              ? `Showing ${first}–${first + tickets.length - 1} of ${meta.total} tickets`
+              : `${meta.total} tickets`}
           </p>
-
           <Pagination className="mx-0 w-auto justify-start">
             <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
                   aria-disabled={page <= 1}
-                  className={
-                    page <= 1
-                      ? 'pointer-events-none opacity-50'
-                      : 'cursor-pointer'
-                  }
+                  className={page <= 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                 />
               </PaginationItem>
-
               <PaginationItem>
                 <span className="px-3 text-sm font-medium">
-                  {meta.currentPage}
+                  Page {meta.currentPage} of {meta.totalPages}
                 </span>
               </PaginationItem>
-
               <PaginationItem>
                 <PaginationNext
-                  onClick={() =>
-                    setPage((current) => Math.min(meta.totalPages, current + 1))
-                  }
+                  onClick={() => setPage((current) => Math.min(meta.totalPages, current + 1))}
                   aria-disabled={page >= meta.totalPages}
-                  className={
-                    page >= meta.totalPages
-                      ? 'pointer-events-none opacity-50'
-                      : 'cursor-pointer'
-                  }
+                  className={page >= meta.totalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                 />
               </PaginationItem>
             </PaginationContent>

@@ -7,21 +7,8 @@ import { ticketSchema, type TicketFormValues } from '@/zod-schema'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCreateTicket } from '@/features/tickets/use-tickets'
 import { cn } from '@/lib/utils'
 import { useAvailableAssets } from '@/features/assets/use-assets'
@@ -60,25 +47,22 @@ export function CreateTicketForm() {
     isLoading: isLoadingAssets,
     isError: isAssetsError,
   } = useAvailableAssets()
-  const form = useForm<TicketFormValues>({
-    resolver: zodResolver(ticketSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      category: 'HARDWARE',
-      priority: 'MEDIUM',
-    },
-  })
-
   const {
     register,
     control,
     handleSubmit,
     watch,
     formState: { errors },
-  } = form
+  } = useForm<TicketFormValues>({
+    resolver: zodResolver(ticketSchema),
+    defaultValues: { title: '', description: '', category: 'HARDWARE', priority: 'MEDIUM' },
+  })
 
   const descriptionLength = watch('description')?.length ?? 0
+  const assetOptions = (availableAssets ?? []).map((asset) => ({
+    value: String(asset.id),
+    label: `${asset.assetTag} — ${asset.name}`,
+  }))
 
   const onSubmit = (values: TicketFormValues) => {
     createTicket.mutate(values, {
@@ -94,13 +78,7 @@ export function CreateTicketForm() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="-ml-2"
-        onClick={() => navigate('/tickets')}
-      >
+      <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => navigate('/tickets')}>
         <ArrowLeft className="size-4" />
         Back to tickets
       </Button>
@@ -108,9 +86,7 @@ export function CreateTicketForm() {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl">Create a new ticket</CardTitle>
-          <CardDescription>
-            Describe the problem and our IT team will pick it up.
-          </CardDescription>
+          <CardDescription>Describe the problem and our IT team will pick it up.</CardDescription>
         </CardHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -134,6 +110,7 @@ export function CreateTicketForm() {
                   control={control}
                   render={({ field }) => (
                     <Select
+                      items={categories}
                       value={field.value}
                       onValueChange={(value) => {
                         if (value !== null) field.onChange(value)
@@ -156,14 +133,46 @@ export function CreateTicketForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="assetId">Related asset (optional)</Label>
+                <Label htmlFor="priority">Priority</Label>
+                <Controller
+                  name="priority"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      items={priorities}
+                      value={field.value}
+                      onValueChange={(value) => {
+                        if (value !== null) field.onChange(value)
+                      }}
+                    >
+                      <SelectTrigger id="priority" className="w-full">
+                        <SelectValue placeholder="Select a priority" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {priorities.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            <span className="flex items-center gap-2">
+                              <span className={cn('size-2 rounded-full', item.dot)} />
+                              {item.label}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.priority?.message} />
+              </div>
 
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="assetId">Related asset (optional)</Label>
                 <Controller
                   name="assetId"
                   control={control}
                   render={({ field }) => (
                     <Select
-                      value={field.value ? String(field.value) : ''}
+                      items={assetOptions}
+                      value={field.value ? String(field.value) : null}
                       onValueChange={(value) => {
                         field.onChange(value ? Number(value) : undefined)
                       }}
@@ -180,54 +189,19 @@ export function CreateTicketForm() {
                           }
                         />
                       </SelectTrigger>
-
                       <SelectContent>
-                        {availableAssets?.map((asset) => (
-                          <SelectItem key={asset.id} value={String(asset.id)}>
-                            {asset.assetTag} — {asset.name}
+                        {assetOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   )}
                 />
-
                 <p className="text-muted-foreground text-xs">
                   Select the device related to your issue, if applicable.
                 </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="priority">Priority</Label>
-                <Controller
-                  name="priority"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={(value) => {
-                        if (value !== null) field.onChange(value)
-                      }}
-                    >
-                      <SelectTrigger id="priority" className="w-full">
-                        <SelectValue placeholder="Select a priority" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {priorities.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            <span className="flex items-center gap-2">
-                              <span
-                                className={cn('size-2 rounded-full', item.dot)}
-                              />
-                              {item.label}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <FieldError message={errors.priority?.message} />
               </div>
             </div>
 
@@ -247,8 +221,7 @@ export function CreateTicketForm() {
                 className={cn(
                   'border-input bg-background placeholder:text-muted-foreground w-full resize-y rounded-lg border px-3 py-2 text-sm shadow-xs outline-none transition-colors',
                   'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-                  errors.description &&
-                    'border-destructive focus-visible:ring-destructive/30',
+                  errors.description && 'border-destructive focus-visible:ring-destructive/30',
                 )}
                 {...register('description')}
               />
